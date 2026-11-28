@@ -14,7 +14,7 @@ exports.handler = async (event) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: verifyParams.toString(),
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(8000)
     });
 
     const verifyText = await verifyRes.text();
@@ -27,11 +27,11 @@ exports.handler = async (event) => {
 
   const claimedId = query['openid.claimed_id'] || '';
   const match = claimedId.match(/(\d{17})$/);
-  if (!match) {
+  if (!match || !match.at(0)) {
     return { statusCode: 302, headers: { Location: `${origin}/?error=no_steamid` } };
   }
 
-  const steamid = match;
+  const steamid = match.at(0);
   let name = 'Игрок Steam';
   let avatar = '';
 
@@ -39,7 +39,7 @@ exports.handler = async (event) => {
     try {
       const profileRes = await fetch(
         `https://steampowered.com{process.env.STEAM_API_KEY}&steamids=${steamid}`,
-        { signal: AbortSignal.timeout(4000) }
+        { signal: AbortSignal.timeout(5000) }
       );
       const profileData = await profileRes.json();
       const player = profileData?.response?.players?.at(0);
