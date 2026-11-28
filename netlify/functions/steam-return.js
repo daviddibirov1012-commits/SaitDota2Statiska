@@ -21,7 +21,7 @@ exports.handler = async (event) => {
     try {
       const profileRes = await fetch(
         `https://steampowered.com{process.env.STEAM_API_KEY}&steamids=${steamid}`,
-        { signal: AbortSignal.timeout(4000) }
+        { signal: AbortSignal.timeout(8000) }
       );
       const profileData = await profileRes.json();
       const player = profileData?.response?.players?.at(0);
