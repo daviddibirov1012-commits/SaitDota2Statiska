@@ -5,29 +5,39 @@ exports.handler = async (event) => {
       return { statusCode: 400, body: JSON.stringify({ error: 'Не указан SteamID' }) };
     }
 
-    try {
-      const gamesUrl = `https://steampowered.com{process.env.STEAM_API_KEY}&steamid=${steamid}&include_appinfo=1&include_played_free_games=1&format=json`;
-      const gamesRes = await fetch(gamesUrl);
-      const gamesJson = await gamesRes.json();
-      const rawGames = gamesJson?.response?.games || [];
+    let games = [];
+    let replays = [];
 
-      const games = rawGames
-        .sort((a, b) => b.playtime_forever - a.playtime_forever)
-        .slice(0, 12)
-        .map((g) => ({
-          appid: g.appid,
-          name: g.name,
-          hours: Math.round((g.playtime_forever / 60) * 10) / 10,
-          icon: `https://steampowered.com{g.appid}/${g.img_icon_url}.jpg`
-        }));
-
-      const accountId = (BigInt(steamid) - 76561197960265728n).toString();
-      let replays = [];
-
+    // 1. Загружаем игры из Steam API с защитой от зависания
+    if (process.env.STEAM_API_KEY) {
       try {
-        const matchesRes = await fetch(`https://opendota.com{accountId}/recentMatches`);
-        if (matchesRes.ok) {
-          const matches = await matchesRes.json();
+        const gamesUrl = `https://steampowered.com{process.env.STEAM_API_KEY}&steamid=${steamid}&include_appinfo=1&include_played_free_games=1&format=json`;
+        const gamesRes = await fetch(gamesUrl, { signal: AbortSignal.timeout(6000) });
+        if (gamesRes.ok) {
+          const gamesJson = await gamesRes.json();
+          const rawGames = gamesJson?.response?.games || [];
+          games = rawGames
+            .sort((a, b) => b.playtime_forever - a.playtime_forever)
+            .slice(0, 12)
+            .map((g) => ({
+              appid: g.appid,
+              name: g.name,
+              hours: Math.round((g.playtime_forever / 60) * 10) / 10,
+              icon: `https://steampowered.com{g.appid}/${g.img_icon_url}.jpg`
+            }));
+        }
+      } catch (_) {}
+    }
+
+    // 2. Загружаем последние матчи Dota 2 из OpenDota (работает всегда)
+    try {
+      const accountId = (BigInt(steamid) - 76561197960265728n).toString();
+      const matchesRes = await fetch(`https://opendota.com{accountId}/recentMatches`, {
+        signal: AbortSignal.timeout(6000)
+      });
+      if (matchesRes.ok) {
+        const matches = await matchesRes.json();
+        if (Array.isArray(matches)) {
           replays = matches.slice(0, 6).map((m) => ({
             id: `dota_${m.match_id}`,
             game: 'Dota 2',
@@ -36,30 +46,30 @@ exports.handler = async (event) => {
             stats: `K/D/A: ${m.kills}/${m.deaths}/${m.assists} | GPM: ${m.gold_per_min} | XPM: ${m.xp_per_min} | Длительность: ${Math.round(m.duration / 60)} мин.`
           }));
         }
-      } catch (_) {}
+      }
+    } catch (_) {}
 
-      games.slice(0, 3).forEach((g, idx) => {
-        if (g.appid !== 570) {
-          replays.push({
-            id: `steam_${g.appid}_${idx}`,
-            game: g.name,
-            title: `Последняя игровая сессия (${g.hours} ч. всего)`,
-            result: 'Запись реплея',
-            stats: `Игра: ${g.name}, наиграно ${g.hours} ч. Укажите детали раунда ниже для точного разбора.`
-          });
-        }
-      });
+    // 3. Добавляем карточки других игр, если список загрузился
+    games.slice(0, 3).forEach((g, idx) => {
+      if (g.appid !== 570) {
+        replays.push({
+          id: `steam_${g.appid}_${idx}`,
+          game: g.name,
+          title: `Последняя игровая сессия (${g.hours} ч. всего)`,
+          result: 'Запись реплея',
+          stats: `Игра: ${g.name}, наиграно ${g.hours} ч. Укажите детали раунда ниже для точного разбора.`
+        });
+      }
+    });
 
-      return {
-        statusCode: 200,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ games, replays })
-      };
-    } catch (err) {
-      return { statusCode: 500, body: JSON.stringify({ error: 'Ошибка загрузки данных Steam' }) };
-    }
+    return {
+      statusCode: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ games, replays })
+    };
   }
 
+  // ИИ-разбор реплея через GitHub Models (POST-запрос)
   if (event.httpMethod === 'POST') {
     const { game, title, result, stats, userNotes } = JSON.parse(event.body || '{}');
     const token = (process.env.GITHUB_TOKEN || '').trim();
