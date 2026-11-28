@@ -68,7 +68,8 @@ exports.handler = async (event) => {
 
     if (!apiKey) {
       return {
-        statusCode: 500,
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ error: 'Добавьте MISTRAL_API_KEY в настройки Netlify.' })
       };
     }
@@ -90,7 +91,9 @@ exports.handler = async (event) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`
+          'Accept': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'Authorization': `Bearer ${apiKey}`
         },
         body: JSON.stringify({
           model: 'mistral-small-latest',
@@ -99,18 +102,29 @@ exports.handler = async (event) => {
         })
       });
 
-      const aiData = await aiRes.json();
+      const rawText = await aiRes.text();
+
+      if (rawText.trim().startsWith('<')) {
+        return {
+          statusCode: 200,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            error: `Сервер Mistral заблокировал запрос хостинга (HTTP ${aiRes.status}). Нужен прямой запрос из браузера или другой провайдер.`
+          })
+        };
+      }
+
+      const aiData = JSON.parse(rawText);
 
       if (!aiRes.ok) {
         return {
           statusCode: 200,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ error: `Ответ Mistral (${aiRes.status}): ${aiData.message || JSON.stringify(aiData)}` })
+          body: JSON.stringify({ error: `Ответ Mistral (${aiRes.status}): ${aiData.message || rawText}` })
         };
       }
 
-      const firstChoice = Array.isArray(aiData.choices) ? aiData.choices[0] : null;
-      const analysis = firstChoice?.message?.content || 'Пустой ответ от Mistral AI.';
+      const analysis = aiData?.choices?.[0]?.message?.content || 'Пустой ответ от Mistral AI.';
 
       return {
         statusCode: 200,
