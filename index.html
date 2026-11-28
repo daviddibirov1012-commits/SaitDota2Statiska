@@ -4,146 +4,75 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Steam AI Coach — Статистика и разбор реплеев</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #020617;
-      color: #f1f5f9;
-      min-height: 100vh;
-      line-height: 1.5;
-    }
-    header {
-      border-bottom: 1px solid #1e293b;
-      background: rgba(15, 23, 42, 0.9);
-      position: sticky;
-      top: 0;
-      z-index: 10;
-    }
-    .container { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
-    .header-inner { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; }
-    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; }
-    .logo {
-      width: 36px; height: 36px; border-radius: 8px; background: #4f46e5;
-      display: flex; align-items: center; justify-content: center; font-weight: 800;
-    }
-    .brand span { color: #818cf8; }
-    .steam-btn {
-      display: inline-flex; align-items: center; gap: 10px;
-      background: #171a21; border: 1px solid #334155; color: #fff;
-      padding: 10px 18px; border-radius: 10px; text-decoration: none;
-      font-weight: 600; font-size: 14px; transition: background 0.2s;
-    }
-    .steam-btn:hover { background: #2a475e; }
-    .primary-btn {
-      display: inline-block; background: #4f46e5; color: #fff; border: none;
-      padding: 12px 24px; border-radius: 12px; text-decoration: none;
-      font-weight: 600; font-size: 15px; cursor: pointer; transition: background 0.2s;
-    }
-    .primary-btn:hover { background: #6366f1; }
-    .primary-btn:disabled { background: #1e293b; color: #64748b; cursor: not-allowed; }
-    .hidden { display: none !important; }
-    .guest { text-align: center; padding: 80px 16px; }
-    .guest h1 { font-size: 36px; font-weight: 800; margin-bottom: 16px; }
-    .guest p { color: #94a3b8; max-width: 560px; margin: 0 auto 32px; }
-    main { padding: 32px 0; }
-    h2 { font-size: 22px; font-weight: 700; margin-bottom: 16px; }
-    .games-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 16px; margin-bottom: 40px;
-    }
-    .card {
-      background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 16px;
-    }
-    .game-card { display: flex; align-items: center; gap: 12px; }
-    .game-icon { width: 40px; height: 40px; border-radius: 8px; background: #1e293b; object-fit: cover; }
-    .game-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .game-hours { font-size: 12px; color: #94a3b8; }
-    .coach-layout { display: grid; grid-template-columns: 5fr 7fr; gap: 24px; }
-    @media (max-width: 860px) { .coach-layout { grid-template-columns: 1fr; } }
-    .replay-btn {
-      width: 100%; text-align: left; background: #0f172a; border: 1px solid #1e293b;
-      color: #f1f5f9; border-radius: 14px; padding: 16px; margin-bottom: 12px;
-      cursor: pointer; transition: border-color 0.2s, background 0.2s;
-    }
-    .replay-btn:hover { background: #1e293b; border-color: #4f46e5; }
-    .replay-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-    .replay-game { font-weight: 700; font-size: 13px; color: #818cf8; }
-    .badge { font-size: 12px; background: #1e293b; color: #cbd5e1; padding: 3px 10px; border-radius: 999px; }
-    .replay-title { font-weight: 600; font-size: 14px; }
-    .replay-stats { font-size: 12px; color: #94a3b8; margin-top: 4px; }
-    .coach-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .coach-header h3 { font-size: 19px; color: #818cf8; }
-    .box {
-      background: #020617; border: 1px solid #1e293b; border-radius: 12px;
-      padding: 14px; font-size: 14px; color: #94a3b8; margin-bottom: 16px;
-    }
-    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 8px; }
-    textarea {
-      width: 100%; background: #020617; border: 1px solid #1e293b; border-radius: 12px;
-      padding: 12px; color: #fff; font-size: 14px; margin-bottom: 16px; resize: vertical;
-    }
-    textarea:focus { outline: none; border-color: #6366f1; }
-    .ai-output {
-      margin-top: 20px; background: #020617; border: 1px solid rgba(99, 102, 241, 0.4);
-      border-radius: 12px; padding: 18px; font-size: 14px; white-space: pre-line; color: #e2e8f0;
-    }
-    .user-info { display: flex; align-items: center; gap: 10px; }
-    .user-avatar { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #6366f1; }
-    .logout-btn { background: none; border: none; color: #94a3b8; font-size: 12px; cursor: pointer; margin-left: 8px; }
-    .logout-btn:hover { color: #fff; }
-  </style>
+  <script src="https://tailwindcss.com"></script>
 </head>
-<body>
-  <header>
-    <div class="container header-inner">
-      <div class="brand">
-        <div class="logo">AI</div>
-        <div>Steam<span>Coach</span></div>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-lg">AI</div>
+        <span class="font-bold text-xl tracking-tight">Steam<span class="text-indigo-400">Coach</span></span>
       </div>
+
       <div id="auth-area">
-        <a href="/.netlify/functions/steam" class="steam-btn">Войти через Steam</a>
+        <a href="/.netlify/functions/steam"
+           class="inline-flex items-center gap-2 bg-[#171a21] hover:bg-[#2a475e] border border-slate-700 text-white px-4 py-2 rounded-lg font-medium transition">
+          <img src="https://steamstatic.com" alt="Войти через Steam" class="h-6" />
+        </a>
       </div>
     </div>
   </header>
 
-  <main class="container">
-    <section id="guest-screen" class="guest">
-      <h1>Анализируй свои игры и реплеи с ИИ</h1>
-      <p>
+  <main class="max-w-6xl mx-auto px-4 py-8">
+    <section id="guest-screen" class="text-center py-20">
+      <h1 class="text-4xl font-extrabold mb-4">Анализируй свои игры и реплеи с ИИ</h1>
+      <p class="text-slate-400 max-w-xl mx-auto mb-8">
         Войдите через официальный Steam OpenID, чтобы загрузить библиотеку игр, выбрать реплеи матчей и получить разбор ошибок от ИИ-тренера.
       </p>
-      <a href="/.netlify/functions/steam" class="primary-btn">Войти через Steam</a>
+      <a href="/.netlify/functions/steam"
+         class="inline-block bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-3 rounded-xl transition">
+        Войти через Steam
+      </a>
     </section>
 
-    <section id="dashboard" class="hidden">
-      <h2>Мои игры в Steam</h2>
-      <div id="games-grid" class="games-grid"></div>
+    <section id="dashboard" class="hidden space-y-10">
+      <div>
+        <h2 class="text-2xl font-bold mb-4">Мои игры в Steam</h2>
+        <div id="games-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div class="text-slate-400 text-sm">Загрузка игр из Steam...</div>
+        </div>
+      </div>
 
-      <div class="coach-layout">
-        <div>
-          <h2>Выберите реплей для разбора</h2>
-          <div id="replays-list"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 space-y-4">
+          <h2 class="text-2xl font-bold">Выберите реплей для разбора</h2>
+          <div id="replays-list" class="space-y-3">
+            <div class="text-slate-400 text-sm">Загрузка матчей...</div>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="coach-header">
-            <h3>ИИ-ассистент тренера</h3>
-            <span id="selected-badge" class="badge">Реплей не выбран</span>
+        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-xl font-bold text-indigo-400">ИИ-ассистент тренера</h3>
+              <span id="selected-badge" class="text-xs bg-slate-800 px-3 py-1 rounded-full text-slate-300">Реплей не выбран</span>
+            </div>
+
+            <div id="replay-details" class="text-sm text-slate-400 bg-slate-950 p-4 rounded-xl border border-slate-800 mb-4">
+              Нажмите на любой реплей слева, чтобы загрузить его телеметрию.
+            </div>
+
+            <label class="block text-sm text-slate-300 mb-2">Что пошло не так? (необязательно)</label>
+            <textarea id="user-notes" rows="2" placeholder="Например: часто умирал на миде, не хватало золота к 20 минуте..."
+              class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 mb-4"></textarea>
+
+            <button id="analyze-btn" disabled
+              class="w-full bg-indigo-600 disabled:bg-slate-800 disabled:text-slate-500 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl transition">
+              Разобрать ошибки в реплее
+            </button>
           </div>
 
-          <div id="replay-details" class="box">
-            Нажмите на любой реплей слева, чтобы загрузить его телеметрию.
-          </div>
-
-          <label for="user-notes">Что пошло не так? (необязательно)</label>
-          <textarea id="user-notes" rows="2" placeholder="Например: часто умирал на миде, не хватало золота к 20 минуте..."></textarea>
-
-          <button id="analyze-btn" class="primary-btn" style="width: 100%;" disabled>
-            Разобрать ошибки в реплее
-          </button>
-
-          <div id="ai-output" class="ai-output hidden"></div>
+          <div id="ai-output" class="mt-6 hidden bg-slate-950 border border-indigo-500/30 rounded-xl p-5 text-sm leading-relaxed whitespace-pre-line text-slate-200"></div>
         </div>
       </div>
     </section>
@@ -154,67 +83,92 @@
 
     function initAuth() {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('steamid')) {
+      const urlSteamId = params.get('steamid');
+
+      if (urlSteamId && /^\d{17}$/.test(urlSteamId)) {
         const user = {
-          steamid: params.get('steamid'),
-          name: params.get('name'),
-          avatar: params.get('avatar')
+          steamid: urlSteamId,
+          name: params.get('name') || 'Игрок Steam',
+          avatar: params.get('avatar') || ''
         };
-        localStorage.setItem('steam_user', JSON.stringify(user));
+        localStorage.setItem('steam_user_v2', JSON.stringify(user));
         window.history.replaceState({}, document.title, '/');
       }
 
-      const saved = localStorage.getItem('steam_user');
+      const saved = localStorage.getItem('steam_user_v2');
       if (saved) {
         const user = JSON.parse(saved);
-        renderUser(user);
-        loadData(user.steamid);
+        if (/^\d{17}$/.test(user.steamid)) {
+          renderUser(user);
+          loadData(user.steamid);
+          return;
+        }
       }
+      localStorage.removeItem('steam_user');
+      localStorage.removeItem('steam_user_v2');
     }
 
     function renderUser(user) {
       document.getElementById('guest-screen').classList.add('hidden');
       document.getElementById('dashboard').classList.remove('hidden');
+      const avatarHtml = user.avatar
+        ? `<img src="${user.avatar}" class="w-9 h-9 rounded-full border border-indigo-500" />`
+        : '';
       document.getElementById('auth-area').innerHTML = `
-        <div class="user-info">
-          ${user.avatar ? `<img src="${user.avatar}" class="user-avatar" alt="Avatar" />` : ''}
-          <span style="font-size: 14px; font-weight: 500;">${user.name}</span>
-          <button onclick="logout()" class="logout-btn">Выйти</button>
+        <div class="flex items-center gap-3">
+          ${avatarHtml}
+          <span class="font-medium text-sm">${user.name}</span>
+          <button onclick="logout()" class="text-xs text-slate-400 hover:text-white ml-2">Выйти</button>
         </div>
       `;
     }
 
     function logout() {
       localStorage.removeItem('steam_user');
+      localStorage.removeItem('steam_user_v2');
       window.location.reload();
     }
 
     async function loadData(steamid) {
-      const res = await fetch(`/.netlify/functions/steam-coach?steamid=${steamid}`);
-      const data = await res.json();
-
       const gamesGrid = document.getElementById('games-grid');
-      gamesGrid.innerHTML = (data.games || []).map(g => `
-        <div class="card game-card">
-          ${g.icon ? `<img src="${g.icon}" onerror="this.style.display='none'" class="game-icon" alt="" />` : ''}
-          <div style="overflow: hidden;">
-            <div class="game-title">${g.name}</div>
-            <div class="game-hours">Наиграно: ${g.hours} ч.</div>
-          </div>
-        </div>
-      `).join('');
-
       const replaysList = document.getElementById('replays-list');
-      replaysList.innerHTML = (data.replays || []).map(r => `
-        <button onclick='selectReplay(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="replay-btn">
-          <div class="replay-top">
-            <span class="replay-game">${r.game}</span>
-            <span class="badge">${r.result}</span>
-          </div>
-          <div class="replay-title">${r.title}</div>
-          <div class="replay-stats">${r.stats}</div>
-        </button>
-      `).join('');
+
+      try {
+        const res = await fetch(`/.netlify/functions/steam-coach?steamid=${steamid}`);
+        const data = await res.json();
+
+        if (data.games && data.games.length > 0) {
+          gamesGrid.innerHTML = data.games.map(g => `
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex items-center gap-3">
+              <img src="${g.icon}" onerror="this.style.display='none'" class="w-10 h-10 rounded-lg bg-slate-800" />
+              <div class="overflow-hidden">
+                <div class="font-semibold text-sm truncate">${g.name}</div>
+                <div class="text-xs text-slate-400">Наиграно: ${g.hours} ч.</div>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          gamesGrid.innerHTML = `<div class="text-slate-400 text-sm col-span-full">Игры не найдены. Убедитесь, что профиль Steam открыт.</div>`;
+        }
+
+        if (data.replays && data.replays.length > 0) {
+          replaysList.innerHTML = data.replays.map(r => `
+            <button onclick='selectReplay(${JSON.stringify(r).replace(/'/g, "&apos;")})'
+              class="w-full text-left bg-slate-900 hover:bg-slate-800/80 border border-slate-800 p-4 rounded-xl transition">
+              <div class="flex justify-between items-center mb-1">
+                <span class="font-bold text-sm text-indigo-400">${r.game}</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-slate-800">${r.result}</span>
+              </div>
+              <div class="font-medium text-sm">${r.title}</div>
+              <div class="text-xs text-slate-400 mt-1 truncate">${r.stats}</div>
+            </button>
+          `).join('');
+        } else {
+          replaysList.innerHTML = `<div class="text-slate-400 text-sm">Реплеи пока не загрузились.</div>`;
+        }
+      } catch (err) {
+        gamesGrid.innerHTML = `<div class="text-red-400 text-sm">Ошибка загрузки данных: ${err.message}</div>`;
+      }
     }
 
     function selectReplay(replay) {
@@ -235,19 +189,24 @@
       output.classList.remove('hidden');
       output.textContent = 'Анализирую показатели и ищу ошибки...';
 
-      const res = await fetch('/.netlify/functions/steam-coach', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...currentReplay,
-          userNotes: document.getElementById('user-notes').value
-        })
-      });
+      try {
+        const res = await fetch('/.netlify/functions/steam-coach', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...currentReplay,
+            userNotes: document.getElementById('user-notes').value
+          })
+        });
 
-      const data = await res.json();
-      output.textContent = data.analysis || data.error;
-      btn.disabled = false;
-      btn.textContent = 'Разобрать ошибки в реплее';
+        const data = await res.json();
+        output.textContent = data.analysis || data.error || 'Не удалось получить ответ.';
+      } catch (err) {
+        output.textContent = 'Ошибка соединения с сервером.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Разобрать ошибки в реплее';
+      }
     });
 
     initAuth();
