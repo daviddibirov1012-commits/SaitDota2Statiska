@@ -1,4 +1,5 @@
 exports.handler = async (event) => {
+  // Загрузка игр и матчей (GET-запрос)
   if (event.httpMethod === 'GET') {
     const steamid = event.queryStringParameters?.steamid;
     if (!steamid) {
@@ -6,7 +7,7 @@ exports.handler = async (event) => {
     }
 
     try {
-      const gamesUrl = `https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${process.env.STEAM_API_KEY}&steamid=${steamid}&include_appinfo=1&include_played_free_games=1&format=json`;
+      const gamesUrl = `https://steampowered.com{process.env.STEAM_API_KEY}&steamid=${steamid}&include_appinfo=1&include_played_free_games=1&format=json`;
       const gamesRes = await fetch(gamesUrl);
       const gamesJson = await gamesRes.json();
       const rawGames = gamesJson?.response?.games || [];
@@ -18,16 +19,14 @@ exports.handler = async (event) => {
           appid: g.appid,
           name: g.name,
           hours: Math.round((g.playtime_forever / 60) * 10) / 10,
-          icon: g.img_icon_url
-            ? `https://media.steampowered.com/steamcommunity/public/images/apps/${g.appid}/${g.img_icon_url}.jpg`
-            : ''
+          icon: `https://steampowered.com{g.appid}/${g.img_icon_url}.jpg`
         }));
 
       const accountId = (BigInt(steamid) - 76561197960265728n).toString();
       let replays = [];
 
       try {
-        const matchesRes = await fetch(`https://api.opendota.com/api/players/${accountId}/recentMatches`);
+        const matchesRes = await fetch(`https://opendota.com{accountId}/recentMatches`);
         if (matchesRes.ok) {
           const matches = await matchesRes.json();
           replays = matches.slice(0, 6).map((m) => ({
@@ -62,13 +61,14 @@ exports.handler = async (event) => {
     }
   }
 
+  // ИИ-разбор реплея через Mistral AI (POST-запрос)
   if (event.httpMethod === 'POST') {
     const { game, title, result, stats, userNotes } = JSON.parse(event.body || '{}');
 
-    if (!process.env.OPENAI_API_KEY) {
+    if (!process.env.MISTRAL_API_KEY) {
       return {
         statusCode: 500,
-        body: JSON.stringify({ error: 'Добавьте OPENAI_API_KEY в настройки Netlify.' })
+        body: JSON.stringify({ error: 'Добавьте MISTRAL_API_KEY в настройки Netlify.' })
       };
     }
 
@@ -85,21 +85,21 @@ exports.handler = async (event) => {
 3. Конкретный план действий на следующую игру (3 пункта).`;
 
     try {
-      const aiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+      const aiRes = await fetch('https://mistral.ai', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`
+          Authorization: `Bearer ${process.env.MISTRAL_API_KEY}`
         },
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
+          model: 'mistral-small-latest',
           messages: [{ role: 'user', content: prompt }],
           temperature: 0.7
         })
       });
 
       const aiData = await aiRes.json();
-      const analysis = aiData?.choices?.[0]?.message?.content || 'Не удалось получить ответ от ИИ.';
+      const analysis = aiData?.choices?.[0]?.message?.content || 'Не удалось получить ответ от Mistral AI.';
 
       return {
         statusCode: 200,
@@ -107,7 +107,7 @@ exports.handler = async (event) => {
         body: JSON.stringify({ analysis })
       };
     } catch (err) {
-      return { statusCode: 500, body: JSON.stringify({ error: 'Ошибка соединения с ИИ-ассистентом.' }) };
+      return { statusCode: 500, body: JSON.stringify({ error: 'Ошибка соединения с Mistral AI.' }) };
     }
   }
 
