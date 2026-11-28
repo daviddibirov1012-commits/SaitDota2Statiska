@@ -9,15 +9,20 @@ exports.handler = async (event) => {
   }
   verifyParams.set('openid.mode', 'check_authentication');
 
-  const verifyRes = await fetch('https://steamcommunity.com/openid/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: verifyParams.toString()
-  });
+  try {
+    const verifyRes = await fetch('https://steamcommunity.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: verifyParams.toString(),
+      signal: AbortSignal.timeout(5000)
+    });
 
-  const verifyText = await verifyRes.text();
-  if (!verifyText.includes('is_valid:true')) {
-    return { statusCode: 302, headers: { Location: `${origin}/?error=auth_failed` } };
+    const verifyText = await verifyRes.text();
+    if (!verifyText.includes('is_valid:true')) {
+      return { statusCode: 302, headers: { Location: `${origin}/?error=auth_failed` } };
+    }
+  } catch (err) {
+    return { statusCode: 302, headers: { Location: `${origin}/?error=steam_timeout` } };
   }
 
   const claimedId = query['openid.claimed_id'] || '';
@@ -26,20 +31,23 @@ exports.handler = async (event) => {
     return { statusCode: 302, headers: { Location: `${origin}/?error=no_steamid` } };
   }
 
-  const steamid = match[1];
+  const steamid = match;
   let name = 'Игрок Steam';
   let avatar = '';
 
   if (process.env.STEAM_API_KEY) {
-    const profileRes = await fetch(
-      `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${process.env.STEAM_API_KEY}&steamids=${steamid}`
-    );
-    const profileData = await profileRes.json();
-    const player = profileData?.response?.players?.[0];
-    if (player) {
-      name = player.personaname;
-      avatar = player.avatarfull;
-    }
+    try {
+      const profileRes = await fetch(
+        `https://steampowered.com{process.env.STEAM_API_KEY}&steamids=${steamid}`,
+        { signal: AbortSignal.timeout(4000) }
+      );
+      const profileData = await profileRes.json();
+      const player = profileData?.response?.players?.at(0);
+      if (player) {
+        name = player.personaname;
+        avatar = player.avatarfull;
+      }
+    } catch (_) {}
   }
 
   const redirectParams = new URLSearchParams({ steamid, name, avatar });
