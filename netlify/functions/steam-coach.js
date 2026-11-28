@@ -64,8 +64,9 @@ exports.handler = async (event) => {
   // ИИ-разбор реплея через Mistral AI (POST-запрос)
   if (event.httpMethod === 'POST') {
     const { game, title, result, stats, userNotes } = JSON.parse(event.body || '{}');
+    const apiKey = (process.env.MISTRAL_API_KEY || '').trim();
 
-    if (!process.env.MISTRAL_API_KEY) {
+    if (!apiKey) {
       return {
         statusCode: 500,
         body: JSON.stringify({ error: 'Добавьте MISTRAL_API_KEY в настройки Netlify.' })
@@ -89,7 +90,7 @@ exports.handler = async (event) => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${process.env.MISTRAL_API_KEY}`
+          Authorization: `Bearer ${apiKey}`
         },
         body: JSON.stringify({
           model: 'mistral-small-latest',
@@ -99,7 +100,17 @@ exports.handler = async (event) => {
       });
 
       const aiData = await aiRes.json();
-      const analysis = aiData?.choices?.[0]?.message?.content || 'Не удалось получить ответ от Mistral AI.';
+
+      if (!aiRes.ok) {
+        return {
+          statusCode: 200,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ error: `Ответ Mistral (${aiRes.status}): ${aiData.message || JSON.stringify(aiData)}` })
+        };
+      }
+
+      const firstChoice = Array.isArray(aiData.choices) ? aiData.choices[0] : null;
+      const analysis = firstChoice?.message?.content || 'Пустой ответ от Mistral AI.';
 
       return {
         statusCode: 200,
@@ -107,7 +118,11 @@ exports.handler = async (event) => {
         body: JSON.stringify({ analysis })
       };
     } catch (err) {
-      return { statusCode: 500, body: JSON.stringify({ error: 'Ошибка соединения с Mistral AI.' }) };
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ error: `Сбой запроса: ${err.message}` })
+      };
     }
   }
 
