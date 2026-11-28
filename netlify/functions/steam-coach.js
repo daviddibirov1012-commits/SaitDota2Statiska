@@ -8,7 +8,6 @@ exports.handler = async (event) => {
     let games = [];
     let replays = [];
 
-    // 1. Загружаем игры из Steam API с защитой от зависания
     if (process.env.STEAM_API_KEY) {
       try {
         const gamesUrl = `https://steampowered.com{process.env.STEAM_API_KEY}&steamid=${steamid}&include_appinfo=1&include_played_free_games=1&format=json`;
@@ -29,7 +28,6 @@ exports.handler = async (event) => {
       } catch (_) {}
     }
 
-    // 2. Загружаем последние матчи Dota 2 из OpenDota (работает всегда)
     try {
       const accountId = (BigInt(steamid) - 76561197960265728n).toString();
       const matchesRes = await fetch(`https://opendota.com{accountId}/recentMatches`, {
@@ -49,7 +47,6 @@ exports.handler = async (event) => {
       }
     } catch (_) {}
 
-    // 3. Добавляем карточки других игр, если список загрузился
     games.slice(0, 3).forEach((g, idx) => {
       if (g.appid !== 570) {
         replays.push({
@@ -69,7 +66,6 @@ exports.handler = async (event) => {
     };
   }
 
-  // ИИ-разбор реплея через GitHub Models (POST-запрос)
   if (event.httpMethod === 'POST') {
     const { game, title, result, stats, userNotes } = JSON.parse(event.body || '{}');
     const token = (process.env.GITHUB_TOKEN || '').trim();
