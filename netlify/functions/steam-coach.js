@@ -1,5 +1,4 @@
 exports.handler = async (event) => {
-  // Загрузка игр и матчей (GET-запрос)
   if (event.httpMethod === 'GET') {
     const steamid = event.queryStringParameters?.steamid;
     if (!steamid) {
@@ -61,16 +60,15 @@ exports.handler = async (event) => {
     }
   }
 
-  // ИИ-разбор реплея через Mistral AI (POST-запрос)
   if (event.httpMethod === 'POST') {
     const { game, title, result, stats, userNotes } = JSON.parse(event.body || '{}');
-    const apiKey = (process.env.MISTRAL_API_KEY || '').trim();
+    const token = (process.env.GITHUB_TOKEN || '').trim();
 
-    if (!apiKey) {
+    if (!token) {
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ error: 'Добавьте MISTRAL_API_KEY в настройки Netlify.' })
+        body: JSON.stringify({ error: 'Добавьте GITHUB_TOKEN в настройки Netlify.' })
       };
     }
 
@@ -87,45 +85,31 @@ exports.handler = async (event) => {
 3. Конкретный план действий на следующую игру (3 пункта).`;
 
     try {
-      const endpoint = ['https://mistral.ai', 'v1', 'chat', 'completions'].join('/');
-      const aiRes = await fetch(endpoint, {
+      const aiRes = await fetch('https://azure.com', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
-          model: 'mistral-small-latest',
+          model: 'gpt-4o-mini',
           messages: [{ role: 'user', content: prompt }],
           temperature: 0.7
         })
       });
 
-      const rawText = await aiRes.text();
-
-      if (rawText.trim().startsWith('<')) {
-        return {
-          statusCode: 200,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            error: `Сервер вернул HTML (HTTP ${aiRes.status}). Проверьте правильность ключа или лимиты аккаунта.`
-          })
-        };
-      }
-
-      const aiData = JSON.parse(rawText);
+      const aiData = await aiRes.json();
 
       if (!aiRes.ok) {
         return {
           statusCode: 200,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ error: `Ответ Mistral (${aiRes.status}): ${aiData.message || rawText}` })
+          body: JSON.stringify({ error: `Ошибка GitHub Models (${aiRes.status}): ${aiData?.error?.message || JSON.stringify(aiData)}` })
         };
       }
 
-      const choices = aiData.choices || [];
-      const analysis = choices.length > 0 && choices[0].message ? choices[0].message.content : 'Пустой ответ от Mistral AI.';
+      const firstItem = aiData.choices && aiData.choices.at(0);
+      const analysis = firstItem?.message?.content || 'Пустой ответ от нейросети.';
 
       return {
         statusCode: 200,
