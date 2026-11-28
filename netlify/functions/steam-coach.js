@@ -87,12 +87,12 @@ exports.handler = async (event) => {
 3. Конкретный план действий на следующую игру (3 пункта).`;
 
     try {
-      const aiRes = await fetch('https://mistral.ai', {
+      const endpoint = ['https://mistral.ai', 'v1', 'chat', 'completions'].join('/');
+      const aiRes = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
           'Authorization': `Bearer ${apiKey}`
         },
         body: JSON.stringify({
@@ -109,7 +109,7 @@ exports.handler = async (event) => {
           statusCode: 200,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            error: `Сервер Mistral заблокировал запрос хостинга (HTTP ${aiRes.status}). Нужен прямой запрос из браузера или другой провайдер.`
+            error: `Сервер вернул HTML (HTTP ${aiRes.status}). Проверьте правильность ключа или лимиты аккаунта.`
           })
         };
       }
@@ -124,7 +124,8 @@ exports.handler = async (event) => {
         };
       }
 
-      const analysis = aiData?.choices?.[0]?.message?.content || 'Пустой ответ от Mistral AI.';
+      const choices = aiData.choices || [];
+      const analysis = choices.length > 0 && choices[0].message ? choices[0].message.content : 'Пустой ответ от Mistral AI.';
 
       return {
         statusCode: 200,
